@@ -149,11 +149,12 @@ wasp.scratchpad = {
 -- Matched by app_id/title (substring against the client's own, either
 -- field omittable). tags (1-9) sends it to a workspace; floating takes it
 -- out of tiling; monitor (0-based) forces which output it opens on;
--- center re-centers a floating window at its own requested size. A client
--- matching more than one rule gets every match's tags combined, but only
--- the *last* match's floating/monitor/center/shield_when_capture. Applied
--- once, at creation — reloading affects the next window that app opens,
--- not ones already on screen.
+-- center re-centers a floating window at its own requested size (only
+-- needed for X11 windows that choose a position: the others open centered
+-- anyway). A client matching more than one rule gets every match's tags
+-- combined, but only the *last* match's floating/monitor/center/
+-- shield_when_capture. Applied once, at creation — reloading affects the
+-- next window that app opens, not ones already on screen.
 --
 -- shield_when_capture = true refuses this window's own single-window
 -- capture requests outright, and swaps its content for a solid rect for

@@ -919,6 +919,31 @@ centeredgeom(Monitor *m, int width, int height)
 	return b;
 }
 
+/* wasp: Wayland clients cannot ask for a position, so a new floating one
+ * would stay at the layout's (0, 0), under the bar. Center it on its parent,
+ * or on the monitor without one, inside the usable area. X11 clients that
+ * chose a position keep it. */
+static void
+placefloating(Client *c, Client *p, int force)
+{
+	struct wlr_box b;
+	Monitor *m = c->mon;
+
+	if (!m || !c->isfloating || c->isfullscreen)
+		return;
+	if (!force && client_is_x11(c)
+			&& (c->surface.xwayland->x > 0 || c->surface.xwayland->y > 0))
+		return;
+	b = centeredgeom(m, c->geom.width, c->geom.height);
+	if (p && p->mon == m && VISIBLEON(p, m)) {
+		b.x = p->geom.x + (p->geom.width - b.width) / 2;
+		b.y = p->geom.y + (p->geom.height - b.height) / 2;
+	}
+	b.x = MAX(m->w.x, MIN(b.x, m->w.x + m->w.width - b.width));
+	b.y = MAX(m->w.y, MIN(b.y, m->w.y + m->w.height - b.height));
+	resize(c, b, 0);
+}
+
 void
 applyrules(Client *c)
 {
@@ -953,13 +978,11 @@ applyrules(Client *c)
 
 	/* Center a floating, rule-matched client at its own requested size
 	 * (c->geom is already populated by mapnotify() before applyrules()
-	 * runs) on whichever monitor it landed on -- same idea as
-	 * MangoWC/mwc default to for floating windows generally (see
-	 * NOTES.md), just opt-in here via the rule's `center` field rather
-	 * than on-by-default. No effect on a tiled client -- arrange() owns
-	 * its position, not us. */
-	if (center && c->isfloating && c->mon)
-		resize(c, centeredgeom(c->mon, c->geom.width, c->geom.height), 0);
+	 * runs) on whichever monitor it landed on. The rule's `center` field
+	 * only matters for an X11 client that chose its own position; the
+	 * others are centered anyway. No effect on a tiled client --
+	 * arrange() owns its position, not us. */
+	placefloating(c, NULL, center);
 }
 
 /* wasp: animations (wasp.animations -- see NOTES.md item 3, luaconfig.h/.c
@@ -3981,6 +4004,7 @@ mapnotify(struct wl_listener *listener, void *data)
 	if ((p = client_get_parent(c))) {
 		c->isfloating = 1;
 		setmon(c, p->mon, p->tags);
+		placefloating(c, p, 0);
 	} else {
 		applyrules(c);
 	}
