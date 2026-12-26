@@ -4,6 +4,7 @@ wasp is a fork of [dwl](https://codeberg.org/dwl/dwl), branched from its
 `main` on 2026-02-25 (after dwl 0.8). Entries from dwl are tagged with
 the upstream commit they come from.
 
+* [0.13.2](#0132)
 * [0.13.1](#0131)
 * [0.13.0](#0130)
 * [0.12.1](#0121)
@@ -14,6 +15,16 @@ the upstream commit they come from.
 * [0.9.1](#091)
 * [0.9.0](#090)
 * [dwl history](#dwl-history)
+
+
+## 0.13.2
+
+### Fixed
+
+* `wasp-statusbar` no longer makes `pactl` start a PulseAudio server. The
+  status bar comes up before the autostart, so with PipeWire that
+  PulseAudio took the sound card and left PipeWire with a dummy output.
+  The volume now shows once a sound server is running.
 
 
 ## 0.13.1
