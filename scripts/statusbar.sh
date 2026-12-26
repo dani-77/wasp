@@ -49,6 +49,13 @@ ram() {
 }
 
 volume() {
+	# Only ask once a sound server is listening. This script starts before
+	# wasp, so before anything in its autostart: with no server up yet,
+	# pactl (libpulse) would autospawn a real PulseAudio, which then grabs
+	# the sound card and leaves PipeWire with only a dummy output.
+	[ -n "$PULSE_SERVER" ] ||
+		[ -S "${PULSE_RUNTIME_PATH:-$XDG_RUNTIME_DIR/pulse}/native" ] ||
+		return 0
 	pactl get-sink-volume @DEFAULT_SINK@ 2>/dev/null \
 		| awk '{for (i=1;i<=NF;i++) if ($i ~ /%$/) {print $i; exit}}' \
 		| awk '{printf "Vol %s", $1}'
