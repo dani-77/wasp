@@ -4,6 +4,7 @@ wasp is a fork of [dwl](https://codeberg.org/dwl/dwl), branched from its
 `main` on 2026-02-25 (after dwl 0.8). Entries from dwl are tagged with
 the upstream commit they come from.
 
+* [0.13.3](#0133)
 * [0.13.2](#0132)
 * [0.13.1](#0131)
 * [0.13.0](#0130)
@@ -15,6 +16,15 @@ the upstream commit they come from.
 * [0.9.1](#091)
 * [0.9.0](#090)
 * [dwl history](#dwl-history)
+
+
+## 0.13.3
+
+### Fixed
+
+* wasp no longer aborts and leaves a core dump when `seatd` stops while it
+  is running, as happens on reboot. It now exits cleanly, also when it runs
+  nested and the parent compositor goes away.
 
 
 ## 0.13.2
