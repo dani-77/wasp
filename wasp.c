@@ -476,6 +476,7 @@ static void arrangelayer(Monitor *m, struct wl_list *list,
 static void arrangelayers(Monitor *m);
 static void autostartexec(void);
 static void axisnotify(struct wl_listener *listener, void *data);
+static void backenddestroy(struct wl_listener *listener, void *data);
 static bool baracceptsinput(struct wlr_scene_buffer *buffer, double *sx, double *sy);
 static void bufdestroy(struct wlr_buffer *buffer);
 static bool bufdatabegin(struct wlr_buffer *buffer, uint32_t flags,
@@ -754,6 +755,7 @@ static const struct wlr_buffer_impl buffer_impl = {
 };
 
 /* global event handlers */
+static struct wl_listener backend_destroy = {.notify = backenddestroy};
 static struct wl_listener cursor_axis = {.notify = axisnotify};
 static struct wl_listener cursor_button = {.notify = buttonpress};
 static struct wl_listener cursor_frame = {.notify = cursorframe};
@@ -2112,6 +2114,26 @@ axisnotify(struct wl_listener *listener, void *data)
 			event->delta_discrete, event->source, event->relative_direction);
 }
 
+void
+backenddestroy(struct wl_listener *listener, void *data)
+{
+	/* The backend went away on its own: seatd stopped (e.g. on reboot), or the
+	 * parent compositor quit when running nested. wlroots asserts that nobody
+	 * is still listening once this returns, so detach here and exit cleanly.
+	 * The links are reinitialized because cleanuplisteners() removes them again. */
+	wl_list_remove(&backend_destroy.link);
+	wl_list_init(&backend_destroy.link);
+	wl_list_remove(&new_input_device.link);
+	wl_list_init(&new_input_device.link);
+	wl_list_remove(&new_output.link);
+	wl_list_init(&new_output.link);
+
+	/* Both are freed by wlroots; cleanup() must not destroy the backend twice */
+	backend = NULL;
+	session = NULL;
+	wl_display_terminate(dpy);
+}
+
 bool
 baracceptsinput(struct wlr_scene_buffer *buffer, double *sx, double *sy)
 {
@@ -2417,6 +2439,7 @@ cleanupmon(struct wl_listener *listener, void *data)
 void
 cleanuplisteners(void)
 {
+	wl_list_remove(&backend_destroy.link);
 	wl_list_remove(&cursor_axis.link);
 	wl_list_remove(&cursor_button.link);
 	wl_list_remove(&cursor_frame.link);
@@ -4422,11 +4445,12 @@ outputmgrapplyortest(struct wlr_output_configuration_v1 *config, int test)
 	struct wlr_output_configuration_head_v1 *config_head;
 	size_t states_len, i;
 	struct wlr_output_swapchain_manager swapchain_manager;
-	struct wlr_backend_output_state *states =
-		wlr_output_configuration_v1_build_state(config, &states_len);
+	struct wlr_backend_output_state *states = NULL;
 	int ok = 0;
 
-	if (!states) {
+	/* backend is NULL once backenddestroy() has run */
+	if (!backend || !(states =
+			wlr_output_configuration_v1_build_state(config, &states_len))) {
 		wlr_output_configuration_v1_send_failed(config);
 		return;
 	}
@@ -5611,6 +5635,7 @@ setup(void)
 	 * if an X11 server is running. */
 	if (!(backend = wlr_backend_autocreate(event_loop, &session)))
 		die("couldn't create backend");
+	wl_signal_add(&backend->events.destroy, &backend_destroy);
 
 	/* Initialize the scene graph used to lay out windows */
 	scene = wlr_scene_create();
